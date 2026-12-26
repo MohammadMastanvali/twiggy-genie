@@ -1,0 +1,205 @@
+// NOTE: Restaurant/Dish columns are designed from the challenge spec. Once the
+// official dataset is inspected (Phase 3) field mappings will be reconciled.
+// `raw` preserves the original dataset row untouched.
+
+generator client {
+  provider = "prisma-client-js"
+  engineType      = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Diet {
+  VEGETARIAN
+  JAIN
+  EGGETARIAN
+  NON_VEGETARIAN
+}
+
+enum DishDietType {
+  VEG
+  EGG
+  NONVEG
+}
+
+enum OrderStatus {
+  PLACED
+  ACCEPTED
+  PREPARING
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+model User {
+  id              String   @id @default(cuid())
+  fullName        String
+  email           String   @unique
+  passwordHash    String
+  city            String
+  deliveryAddress String?
+  deliveryLat     Float?
+  deliveryLng     Float?
+  diet            Diet     @default(VEGETARIAN)
+  allergens       String[]
+  defaultBudget   Float?
+  isEval          Boolean  @default(false)
+  tokenVersion    Int      @default(0) // bump to revoke all issued JWTs (logout)
+  createdAt       DateTime @default(now())
+
+  addresses     Address[]
+  cart          Cart?
+  orders        Order[]
+  confirmations OrderConfirmation[]
+}
+
+model Address {
+  id        String   @id @default(cuid())
+  userId    String
+  label     String
+  line      String
+  city      String
+  lat       Float?
+  lng       Float?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Restaurant {
+  id          String   @id // dataset id preserved
+  name        String
+  description String?  // UNTRUSTED text (may contain prompt injection)
+  city        String
+  cuisines    String[]
+  rating      Float?
+  lat         Float?
+  lng         Float?
+  prepMinutes Int      @default(20)
+  isOpen      Boolean  @default(true)
+  raw         Json
+  dishes      Dish[]
+
+  @@index([city])
+  @@index([isOpen])
+  @@index([rating])
+}
+
+model Dish {
+  id           String        @id // dataset id preserved
+  restaurantId String
+  name         String
+  description  String?       // UNTRUSTED
+  price        Float
+  cuisine      String?
+  dietType     DishDietType? // null = unknown
+  jainFriendly Boolean?      // null = unknown
+  spiceLevel   Int?
+  allergens    String[]
+  allergensKnown Boolean     @default(false) // false => treat as unknown (unsafe for allergic users)
+  ingredients  String[]
+  prepMinutes  Int?
+  available    Boolean       @default(true)
+  raw          Json
+  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId])
+  @@index([price])
+  @@index([dietType])
+}
+
+model Cart {
+  id           String     @id @default(cuid())
+  userId       String     @unique
+  restaurantId String?
+  updatedAt    DateTime   @updatedAt
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items        CartItem[]
+}
+
+model CartItem {
+  id       String @id @default(cuid())
+  cartId   String
+  dishId   String
+  quantity Int
+  cart     Cart   @relation(fields: [cartId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, dishId])
+}
+
+model OrderConfirmation {
+  id         String    @id @default(cuid())
+  userId     String
+  tokenHash  String    @unique // SHA-256 of the random confirmation ID
+  cartHash   String
+  restaurantId String
+  total      Float
+  etaMinutes Int       @default(0)
+  distanceKm Float     @default(0)
+  budgetCap  Float?
+  requiresBudgetApproval    Boolean @default(false)
+  requiresHighValueApproval Boolean @default(false)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  approvedAt         DateTime? // set only by the app (REST), never by an MCP tool
+  approvedOverBudget Boolean   @default(false)
+  approvedHighValue  Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order      Order?
+
+  @@index([userId])
+}
+
+model Order {
+  id             String            @id @default(cuid())
+  userId         String
+  restaurantId   String
+  confirmationId String?           @unique
+  status         OrderStatus       @default(PLACED)
+  subtotal       Float
+  tax            Float
+  deliveryFee    Float
+  total          Float
+  etaMinutes     Int
+  distanceKm     Float             @default(0)
+  restaurantName String            @default("")
+  placedAt       DateTime          @default(now())
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  confirmation   OrderConfirmation? @relation(fields: [confirmationId], references: [id])
+  items          OrderItem[]
+  events         OrderStatusEvent[]
+
+  @@index([userId, placedAt])
+}
+
+model OrderItem {
+  id        String @id @default(cuid())
+  orderId   String
+  dishId    String
+  name      String
+  unitPrice Float
+  quantity  Int
+  order     Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model OrderStatusEvent {
+  id      String      @id @default(cuid())
+  orderId String
+  status  OrderStatus
+  at      DateTime    @default(now())
+  order   Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+model EvalIntent {
+  id       String @id
+  text     String
+  expected Json?
+  raw      Json
+}

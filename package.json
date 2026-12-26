@@ -1,0 +1,38 @@
+{
+  "name": "twiggy-genie",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run typecheck && npm run build:web",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "tsc --noEmit -p tsconfig.json && npm run typecheck --workspaces --if-present",
+    "db:generate": "npm run generate -w @twiggy/database",
+    "db:migrate": "prisma migrate deploy --schema packages/database/prisma/schema.prisma",
+    "dev:api": "npm run dev -w @twiggy/api",
+    "dataset:dev": "node scripts/generate-dev-dataset.mjs 1000 100 && node scripts/generate-intents.mjs 3000",
+    "seed:dev": "tsx scripts/seed-dev.ts",
+    "dev:mcp": "npm run dev -w @twiggy/mcp-server",
+    "db:apply": "node --env-file-if-exists=.env scripts/apply-migrations.mjs",
+    "dataset:verify": "node scripts/verify-dataset.mjs",
+    "dataset:import": "tsx --env-file-if-exists=.env scripts/import-dataset.ts",
+    "dev:agent": "npm run dev -w @twiggy/agent",
+    "dev:web": "npm run dev -w @twiggy/web",
+    "eval": "tsx --env-file-if-exists=.env evals/run-evals.ts",
+    "build:web": "npm run build -w @twiggy/web"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  },
+  "dependencies": {
+    "tsx": "^4.19.0",
+    "zod": "^3.23.8"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.9"
+  }
+}

@@ -1,0 +1,42 @@
+# Render blueprint (NOT yet deployed or verified). Set DATABASE_URL (e.g. Neon) and the sync:false values in the dashboard.
+# After the first deploy, import the official dataset once from your machine against the production DATABASE_URL.
+services:
+  - type: web
+    name: twiggy-api
+    runtime: docker
+    healthCheckPath: /health
+    preDeployCommand: npm run db:migrate
+    envVars:
+      - { key: SERVICE, value: api }
+      - { key: DATABASE_URL, sync: false }
+      - { key: JWT_SECRET, sync: false }   # same value on api and mcp
+      - { key: CORS_ORIGINS, sync: false } # the web app's URL
+  - type: web
+    name: twiggy-mcp
+    runtime: docker
+    healthCheckPath: /health
+    envVars:
+      - { key: SERVICE, value: mcp-server }
+      - { key: DATABASE_URL, sync: false }
+      - { key: JWT_SECRET, sync: false }
+  - type: web
+    name: twiggy-agent
+    runtime: docker
+    healthCheckPath: /health
+    numInstances: 1 # chat sessions are held in memory
+    envVars:
+      - { key: SERVICE, value: agent }
+      - { key: MCP_URL, sync: false }      # https://<mcp-host>/mcp
+      - { key: API_URL, sync: false }      # https://<api-host>, records the user's approval
+      - { key: CORS_ORIGINS, sync: false }
+      - { key: LLM_PROVIDER, sync: false }
+      - { key: LLM_MODEL, sync: false }
+      - { key: LLM_API_KEY, sync: false }
+  - type: web
+    name: twiggy-web
+    runtime: static
+    buildCommand: npm ci && npm run build:web
+    staticPublishPath: apps/web/dist
+    envVars:
+      - { key: VITE_API_URL, sync: false }
+      - { key: VITE_AGENT_URL, sync: false }
