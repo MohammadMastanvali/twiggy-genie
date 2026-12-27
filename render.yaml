@@ -1,7 +1,6 @@
 
 # Twiggy Genie - Render Blueprint
-# Database hosted on Neon.
-# Backend services use Render free instances.
+# PostgreSQL database hosted on Neon.
 
 services:
   # Backend API
@@ -26,22 +25,3 @@ services:
       - { key: SERVICE, value: mcp-server }
       - { key: DATABASE_URL, sync: false }
       - { key: JWT_SECRET, sync: false }
-
-  # AI Agent
-  - type: web
-    name: twiggy-agent
-    runtime: docker
-    plan: free
-    healthCheckPath: /health
-    numInstances: 1
-    envVars:
-      - { key: SERVICE, value: agent }
-      - { key: MCP_URL, sync: false }
-      - { key: API_URL, sync: false }
-      - { key: CORS_ORIGINS, sync: false }
-      - { key: LLM_PROVIDER, sync: false }
-      - { key: LLM_MODEL, sync: false }
-      - { key: LLM_API_KEY, sync: false }
-
-  # Frontend is already deployed on Vercel.
-  # Keep this service disabled in this Blueprint.
